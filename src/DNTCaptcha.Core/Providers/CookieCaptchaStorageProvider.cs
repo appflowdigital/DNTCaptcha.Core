@@ -1,9 +1,7 @@
 ﻿using System;
-using System.Globalization;
 using DNTCaptcha.Core.Contracts;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using Microsoft.Net.Http.Headers;
 
 namespace DNTCaptcha.Core.Providers
 {
@@ -28,6 +26,8 @@ namespace DNTCaptcha.Core.Providers
 
             _captchaProtectionProvider = captchaProtectionProvider;
             _logger = logger;
+            
+            _logger.LogInformation("Using the CookieCaptchaStorageProvider.");
         }
 
         /// <summary>
@@ -35,7 +35,7 @@ namespace DNTCaptcha.Core.Providers
         /// </summary>
         public void Add(HttpContext context, string token, string value)
         {
-            value = _captchaProtectionProvider.Encrypt($"{value}{getCookieValueSalt(context)}");
+            value = _captchaProtectionProvider.Encrypt($"{value}{context.GetSalt(_captchaProtectionProvider)}");
             context.Response.Cookies.Append(token, value, getCookieOptions(context));
         }
 
@@ -59,8 +59,7 @@ namespace DNTCaptcha.Core.Providers
         /// <param name="token">The specified token.</param>
         public string GetValue(HttpContext context, string token)
         {
-            string cookieValue;
-            if (!context.Request.Cookies.TryGetValue(token, out cookieValue))
+            if (!context.Request.Cookies.TryGetValue(token, out var cookieValue))
             {
                 _logger.LogInformation("Couldn't find the captcha cookie in the request.");
                 return null;
@@ -69,7 +68,7 @@ namespace DNTCaptcha.Core.Providers
             Remove(context, token);
 
             var decryptedValue = _captchaProtectionProvider.Decrypt(cookieValue);
-            return decryptedValue?.Replace(getCookieValueSalt(context), string.Empty);
+            return decryptedValue?.Replace(context.GetSalt(_captchaProtectionProvider), string.Empty);
         }
 
         /// <summary>
@@ -79,7 +78,7 @@ namespace DNTCaptcha.Core.Providers
         /// <param name="token">The specified token.</param>
         public void Remove(HttpContext context, string token)
         {
-            if (context.Request.Cookies.ContainsKey(token))
+            if (Contains(context, token))
             {
                 context.Response.Cookies.Delete(token, getCookieOptions(context));
             }
@@ -100,19 +99,6 @@ namespace DNTCaptcha.Core.Providers
                 IsEssential = true
 #endif
             };
-        }
-
-        /// <summary>
-        /// The cookie value's bindings.
-        /// </summary>
-        private string getCookieValueSalt(HttpContext context)
-        {
-            var ip = context.Connection.RemoteIpAddress;
-            var userAgent = (string)context.Request.Headers[HeaderNames.UserAgent];
-            var issueDate = DateTime.Now.ToString("yyyy_MM_dd", CultureInfo.InvariantCulture);
-            var name = typeof(CookieCaptchaStorageProvider).Name;
-            var salt = $"::{issueDate}::{name}::{ip}::{userAgent}";
-            return _captchaProtectionProvider.Hash(salt);
         }
     }
 }
