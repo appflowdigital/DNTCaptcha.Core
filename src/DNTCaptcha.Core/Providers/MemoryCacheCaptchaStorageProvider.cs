@@ -27,11 +27,11 @@ namespace DNTCaptcha.Core.Providers
             captchaProtectionProvider.CheckArgumentNull(nameof(captchaProtectionProvider));
             logger.CheckArgumentNull(nameof(logger));
             memoryCache.CheckArgumentNull(nameof(memoryCache));
-            
+
             _captchaProtectionProvider = captchaProtectionProvider;
             _logger = logger;
             _memoryCache = memoryCache;
-            
+
             _logger.LogInformation("Using the MemoryCacheCaptchaStorageProvider.");
         }
 
@@ -43,10 +43,8 @@ namespace DNTCaptcha.Core.Providers
             value = _captchaProtectionProvider.Encrypt($"{value}{context.GetSalt(_captchaProtectionProvider)}");
             _memoryCache.Set(token, value, new MemoryCacheEntryOptions
             {
-                AbsoluteExpiration = DateTimeOffset.UtcNow.AddMinutes(LifeTimeInMinutes)
-#if !NETSTANDARD1_6                
-                , Size = 1 // the size limit is the count of entries
-#endif
+                AbsoluteExpiration = DateTimeOffset.UtcNow.AddMinutes(LifeTimeInMinutes),
+                Size = 1 // the size limit is the count of entries
             });
         }
 
@@ -88,10 +86,7 @@ namespace DNTCaptcha.Core.Providers
         /// <param name="token">The specified token.</param>
         public void Remove(HttpContext context, string token)
         {
-            if (!Contains(context, token))
-            {
-                _memoryCache.Remove(token);
-            }
+            _memoryCache.Remove(token);
         }
     }
 }
